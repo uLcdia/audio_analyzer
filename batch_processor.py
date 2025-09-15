@@ -7,7 +7,7 @@ from typing import Dict, Any, List, Optional, Union
 import numpy as np
 from datetime import datetime
 
-from audio_features import AudioFeatureExtractor
+from audio_analyzer.compressed.comprehensive_extractor import ComprehensiveCompressedExtractor
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -151,7 +151,9 @@ class AudioBatchProcessor:
             n_mfcc: Number of MFCC coefficients
             n_chroma: Number of chroma bins
         """
-        self.extractor = AudioFeatureExtractor()
+        # LOG: Show which extractor is being used
+        logger.info(f"Initializing AudioBatchProcessor with extractor: {ComprehensiveCompressedExtractor.__name__}")
+        self.extractor = ComprehensiveCompressedExtractor()
         self.include_all_spectral = include_all_spectral
         self.include_all_rhythm = include_all_rhythm
         self.n_mfcc = n_mfcc
@@ -174,13 +176,25 @@ class AudioBatchProcessor:
             logger.info(f"Processing: {audio_path}")
 
             # Extract features
-            features = self.extractor.get_all_features(
-                audio_path=audio_path,
-                n_mfcc=self.n_mfcc,
-                n_chroma=self.n_chroma,
-                include_all_spectral=self.include_all_spectral,
-                include_all_rhythm=self.include_all_rhythm
-            )
+            # Select extraction method based on configuration
+            if not self.include_all_spectral and not self.include_all_rhythm:
+                # Basic-only: extract essential compressed features
+                features = self.extractor.extract_essential_features(
+                    audio_path=audio_path,
+                    compression_level='medium'
+                )
+            else:
+                # Default: extract classification compressed features
+                features = self.extractor.extract_classification_features(
+                    audio_path=audio_path,
+                    compression_level='medium'
+                )
+            # LOG: Show type and keys of extracted features
+            logger.info(f"Extracted features type: {type(features)}")
+            if isinstance(features, dict):
+                logger.info(f"Feature keys: {list(features.keys())}")
+            else:
+                logger.info(f"Features: {features}")
 
             # Create output file path
             audio_name = os.path.splitext(os.path.basename(audio_path))[0]
