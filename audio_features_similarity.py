@@ -1,5 +1,8 @@
 import argparse
 import json
+import os
+import glob
+from itertools import combinations
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -31,7 +34,6 @@ def cosine_sim(vec1, vec2):
     return float(cosine_similarity(vec1, vec2)[0, 0])
 
 def normalized_diff(val1, val2, max_range=1.0):
-    # Handle lists/arrays by reducing to mean value
     if isinstance(val1, (list, np.ndarray)):
         val1 = float(np.mean(val1))
     else:
@@ -41,22 +43,11 @@ def normalized_diff(val1, val2, max_range=1.0):
     else:
         val2 = float(val2)
     denom = max(abs(val1), abs(val2), max_range)
+    if denom == 0:
+        return 1.0 if val1 == val2 else 0.0
     return 1.0 - (abs(val1 - val2) / denom)
 
-def main():
-    parser = argparse.ArgumentParser(description="Calculate weighted music similarity between two compressed audio feature JSON files.")
-    parser.add_argument("file1", type=str, help="Path to first compressed feature JSON file")
-    parser.add_argument("file2", type=str, help="Path to second compressed feature JSON file")
-    args = parser.parse_args()
-
-    with open(args.file1, "r") as f1:
-        data1 = json.load(f1)
-    with open(args.file2, "r") as f2:
-        data2 = json.load(f2)
-
-    features1 = data1["features"]
-    features2 = data2["features"]
-
+def calculate_similarity(features1, features2):
     weighted_sim = 0.0
     total_weight = 0.0
     for feat, meta in FEATURES.items():
@@ -71,11 +62,40 @@ def main():
         weighted_sim += sim * weight
 
     if total_weight > 0:
-        final_score = weighted_sim / total_weight
-    else:
-        final_score = 0.0
+        return weighted_sim / total_weight
+    return 0.0
 
-    print(f"Weighted similarity score: {final_score:.4f}")
+def main():
+    parser = argparse.ArgumentParser(description="Calculate pairwise similarity for all JSON files in a directory.")
+    parser.add_argument("input_dir", type=str, help="Path to the input directory containing feature JSON files.")
+    parser.add_argument("output_dir", type=str, help="Path to the output directory to save the similarity matrix.")
+    args = parser.parse_args()
+
+    os.makedirs(args.output_dir, exist_ok=True)
+
+    json_files = glob.glob(os.path.join(args.input_dir, '*.json'))
+
+    file_features = {}
+    for file_path in json_files:
+        with open(file_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+            file_features[os.path.basename(file_path)] = data["features"]
+
+    similarity_matrix = {}
+    for file1, file2 in combinations(file_features.keys(), 2):
+        score = calculate_similarity(file_features[file1], file_features[file2])
+        if file1 not in similarity_matrix:
+            similarity_matrix[file1] = {}
+        if file2 not in similarity_matrix:
+            similarity_matrix[file2] = {}
+        similarity_matrix[file1][file2] = score
+        similarity_matrix[file2][file1] = score
+
+    output_path = os.path.join(args.output_dir, 'similarity_matrix.json')
+    with open(output_path, 'w', encoding='utf-8') as f:
+        json.dump(similarity_matrix, f, indent=4)
+
+    print(f"Similarity matrix saved to {output_path}")
 
 if __name__ == "__main__":
     main()
