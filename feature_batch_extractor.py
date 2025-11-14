@@ -376,16 +376,16 @@ def main():
         epilog="""
 Examples:
   # Process a single file
-  python batch_processor.py file input.wav -o output_dir/
+  python feature_batch_extractor.py file input.wav -o output_dir/
 
   # Process all audio files in a directory (recursive)
-  python batch_processor.py dir /path/to/audio/files -o output_dir/
+  python feature_batch_extractor.py dir /path/to/audio/files -o output_dir/
 
   # Process only top-level files (non-recursive)
-  python batch_processor.py dir /path/to/audio/files -o output_dir/ --no-recursive
+  python feature_batch_extractor.py dir /path/to/audio/files -o output_dir/ --no-recursive
 
   # Exclude comprehensive features for faster processing
-  python batch_processor.py dir /path/to/audio/files -o output_dir/ --basic-only
+  python feature_batch_extractor.py dir /path/to/audio/files -o output_dir/ --basic-only
         """,
     )
 
