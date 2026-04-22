@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
 # Set font to support CJK characters
-mpl.rcParams["font.sans-serif"] = ["Noto Sans CJK JP"]
+mpl.rcParams["font.sans-serif"] = ["SimHei", "Noto Sans CJK JP"]
 mpl.rcParams["axes.unicode_minus"] = False
 
 
