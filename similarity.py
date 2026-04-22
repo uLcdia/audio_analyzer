@@ -1,8 +1,9 @@
 import argparse
+import glob
 import json
 import os
-import glob
 from itertools import combinations
+
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -28,10 +29,12 @@ FEATURES = {
     "spectral_bandwidth_mean": {"type": "scalar", "weight": 0.075},
 }
 
+
 def cosine_sim(vec1, vec2):
     vec1 = np.array(vec1).reshape(1, -1)
     vec2 = np.array(vec2).reshape(1, -1)
     return float(cosine_similarity(vec1, vec2)[0, 0])
+
 
 def pearson_corr(vec1, vec2):
     vec1 = np.array(vec1)
@@ -51,10 +54,12 @@ def pearson_corr(vec1, vec2):
 
     return float(np.corrcoef(vec1, vec2)[0, 1])
 
+
 def euclidean_dist(vec1, vec2):
     vec1 = np.array(vec1)
     vec2 = np.array(vec2)
     return float(np.linalg.norm(vec1 - vec2))
+
 
 def normalized_diff(val1, val2, max_range=1.0):
     if isinstance(val1, (list, np.ndarray)):
@@ -70,7 +75,8 @@ def normalized_diff(val1, val2, max_range=1.0):
         return 1.0 if val1 == val2 else 0.0
     return 1.0 - (abs(val1 - val2) / denom)
 
-def calculate_similarity(features1, features2, metrics=['cosine']):
+
+def calculate_similarity(features1, features2, metrics=["cosine"]):
     """Calculate similarity using specified metrics.
 
     Args:
@@ -82,8 +88,8 @@ def calculate_similarity(features1, features2, metrics=['cosine']):
         Dict mapping metric names to similarity scores
     """
     # Handle 'all' case
-    if metrics == 'all' or (isinstance(metrics, list) and 'all' in metrics):
-        metrics = ['cosine', 'pearson', 'euclidean']
+    if metrics == "all" or (isinstance(metrics, list) and "all" in metrics):
+        metrics = ["cosine", "pearson", "euclidean"]
 
     # Initialize accumulators
     metric_sims = {m: 0.0 for m in metrics}
@@ -110,11 +116,11 @@ def calculate_similarity(features1, features2, metrics=['cosine']):
         vec2 = np.array(value2)
 
         for metric in metrics:
-            if metric == 'cosine':
+            if metric == "cosine":
                 sim = cosine_sim(vec1, vec2)
-            elif metric == 'pearson':
+            elif metric == "pearson":
                 sim = pearson_corr(vec1, vec2)
-            elif metric == 'euclidean':
+            elif metric == "euclidean":
                 dist = euclidean_dist(vec1, vec2)
                 # Convert distance to similarity score (0-1)
                 sim = 1 / (1 + dist) if dist != 0 else 1.0
@@ -135,24 +141,37 @@ def calculate_similarity(features1, features2, metrics=['cosine']):
 
     return results
 
+
 def main():
     parser = argparse.ArgumentParser(
         description="Calculate pairwise similarity for all JSON files in a directory.",
-        usage="%(prog)s input_dir output_dir [--metrics METRICS [METRICS ...]]"
+        usage="%(prog)s input_dir output_dir [--metrics METRICS [METRICS ...]]",
     )
-    parser.add_argument("input_dir", type=str, help="Path to the input directory containing feature JSON files.")
-    parser.add_argument("output_dir", type=str, help="Path to the output directory to save the similarity matrix.")
-    parser.add_argument("--metrics", nargs='+', default=['cosine'],
-                      help="Similarity metrics to calculate (cosine, pearson, euclidean, or all). Use 'all' to calculate all metrics.")
+    parser.add_argument(
+        "input_dir",
+        type=str,
+        help="Path to the input directory containing feature JSON files.",
+    )
+    parser.add_argument(
+        "output_dir",
+        type=str,
+        help="Path to the output directory to save the similarity matrix.",
+    )
+    parser.add_argument(
+        "--metrics",
+        nargs="+",
+        default=["cosine"],
+        help="Similarity metrics to calculate (cosine, pearson, euclidean, or all). Use 'all' to calculate all metrics.",
+    )
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
 
-    json_files = glob.glob(os.path.join(args.input_dir, '*.json'))
+    json_files = glob.glob(os.path.join(args.input_dir, "*.json"))
 
     file_features = {}
     for file_path in json_files:
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
             file_features[os.path.basename(file_path)] = data["features"]
 
@@ -161,7 +180,9 @@ def main():
 
     # Calculate pairwise similarities
     for file1, file2 in combinations(file_features.keys(), 2):
-        scores = calculate_similarity(file_features[file1], file_features[file2], metrics=args.metrics)
+        scores = calculate_similarity(
+            file_features[file1], file_features[file2], metrics=args.metrics
+        )
 
         # Store scores in both directions
         similarity_data[file1][file2] = scores
@@ -172,11 +193,11 @@ def main():
     for filename, similarities in similarity_data.items():
         # Create output filename based on input filename
         base_name = os.path.splitext(filename)[0]
-        output_filename = f"{base_name}_similarity.json"
+        output_filename = f"{base_name}.json"
         output_path = os.path.join(args.output_dir, output_filename)
 
         # Write similarity data for this file
-        with open(output_path, 'w', encoding='utf-8') as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             json.dump(similarities, f, indent=4)
 
         saved_files.append(output_filename)
@@ -184,6 +205,7 @@ def main():
     print(f"Saved {len(saved_files)} similarity files to {args.output_dir}")
     for filename in sorted(saved_files):
         print(f"  - {filename}")
+
 
 if __name__ == "__main__":
     main()

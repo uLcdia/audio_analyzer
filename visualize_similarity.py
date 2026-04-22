@@ -1,21 +1,28 @@
+import argparse
+import glob
 import json
 import os
-import glob
-import argparse
+from pathlib import Path
+
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
-from pathlib import Path
 from matplotlib.colors import LinearSegmentedColormap
+
+# Set font to support CJK characters
+mpl.rcParams["font.sans-serif"] = ["Noto Sans CJK JP"]
+mpl.rcParams["axes.unicode_minus"] = False
 
 
 def load_similarity_data(directory):
     """Load all similarity JSON files from the directory."""
-    similarity_files = glob.glob(os.path.join(directory, "*_similarity.json"))
+    similarity_files = glob.glob(os.path.join(directory, "*.json"))
 
     all_data = {}
     for file_path in similarity_files:
         with open(file_path, "r", encoding="utf-8") as f:
-            filename = Path(file_path).stem.replace("_similarity", "")
+            # filename = Path(file_path).stem.replace("_similarity", "")
+            filename = Path(file_path).stem
             all_data[filename] = json.load(f)
 
     return all_data
@@ -74,39 +81,47 @@ def create_custom_colormap():
     return cmap
 
 
-def plot_heatmap(matrix, tracks, metric, ax):
+def plot_heatmap(matrix, tracks, metric, ax, no_ticks=False):
     """Plot a heatmap for a similarity matrix."""
     cmap = create_custom_colormap()
     im = ax.imshow(matrix, cmap=cmap, aspect="auto", vmin=0, vmax=1)
 
-    # Set ticks and labels
-    ax.set_xticks(np.arange(len(tracks)))
-    ax.set_yticks(np.arange(len(tracks)))
-    ax.set_xticklabels(tracks, rotation=45, ha="right")
-    ax.set_yticklabels(tracks)
+    # Set ticks and labels unless excluded
+    if not no_ticks:
+        # Only show ticks if tracks are reasonable number, otherwise it crowds axes
+        if len(tracks) < 100:
+            ax.set_xticks(np.arange(len(tracks)))
+            ax.set_yticks(np.arange(len(tracks)))
+            ax.set_xticklabels(tracks, rotation=45, ha="right", fontsize=8)
+            ax.set_yticklabels(tracks, fontsize=8)
+        else:
+            # For huge datasets, just hide ticks or show indices to avoid overlap
+            ax.set_xticks([])
+            ax.set_yticks([])
 
-    # Add values in cells with appropriate text color based on background
-    for i in range(len(tracks)):
-        for j in range(len(tracks)):
-            # Use white text for darker backgrounds, black for lighter
-            text_color = "white" if matrix[i, j] < 0.5 else "black"
-            text = ax.text(
-                j,
-                i,
-                f"{matrix[i, j]:.3f}",
-                ha="center",
-                va="center",
-                color=text_color,
-                fontsize=9,
-            )
+    # Only add text annotations if the matrix is small enough to be readable
+    if len(tracks) <= 30:
+        for i in range(len(tracks)):
+            for j in range(len(tracks)):
+                # Use white text for darker backgrounds, black for lighter
+                text_color = "white" if matrix[i, j] < 0.5 else "black"
+                ax.text(
+                    j,
+                    i,
+                    f"{matrix[i, j]:.2f}",  # Reduced precision to 2 for space
+                    ha="center",
+                    va="center",
+                    color=text_color,
+                    fontsize=8,
+                )
 
     ax.set_title(f"{metric.capitalize()} Similarity", fontsize=12, fontweight="bold")
 
     return im
 
 
-def plot_bar_comparison(similarity_data, tracks, metrics, ax):
-    """Plot grouped bar chart comparing all metrics."""
+def plot_bar_comparison(similarity_data, tracks, metrics, ax, no_ticks=False):
+    """Plot grouped bar chart or histogram comparing all metrics."""
     # Prepare data for all pairwise comparisons
     comparisons = []
     comparison_labels = []
@@ -126,33 +141,60 @@ def plot_bar_comparison(similarity_data, tracks, metrics, ax):
         return
 
     comparisons = np.array(comparisons)
-    x = np.arange(len(comparison_labels))
-    width = 0.25
-
-    # Plot bars for each metric
     colors = ["#ff7f0e", "#2ca02c", "#1f77b4"]
-    for i, (metric, color) in enumerate(zip(metrics, colors)):
-        offset = width * (i - len(metrics) / 2 + 0.5)
-        ax.bar(
-            x + offset,
-            comparisons[:, i],
-            width,
-            label=metric.capitalize(),
-            color=color,
-            alpha=0.8,
+
+    # Switch to Histogram if data is enormous
+    if len(comparisons) > 50:
+        for i, (metric, color) in enumerate(zip(metrics, colors)):
+            ax.hist(
+                comparisons[:, i],
+                bins=50,
+                alpha=0.6,
+                label=metric.capitalize(),
+                color=color,
+                density=True,
+            )
+
+        ax.set_xlabel("Similarity Score", fontweight="bold")
+        ax.set_ylabel("Density (Frequency)", fontweight="bold")
+        ax.set_title(
+            "Distribution of Similarity Scores", fontsize=12, fontweight="bold"
         )
+        ax.legend(loc="upper left")
+        ax.grid(axis="y", alpha=0.3)
+        ax.set_xlim(0, 1.0)
 
-    ax.set_xlabel("Track Comparisons", fontweight="bold")
-    ax.set_ylabel("Similarity Score", fontweight="bold")
-    ax.set_title("Metric Comparison Across Track Pairs", fontsize=12, fontweight="bold")
-    ax.set_xticks(x)
-    ax.set_xticklabels(comparison_labels, rotation=0, ha="center", fontsize=8)
-    ax.legend()
-    ax.set_ylim(0, 1.1)
-    ax.grid(axis="y", alpha=0.3)
+    else:
+        # Original Bar Chart Logic for small datasets
+        x = np.arange(len(comparison_labels))
+        width = 0.25
+
+        for i, (metric, color) in enumerate(zip(metrics, colors)):
+            offset = width * (i - len(metrics) / 2 + 0.5)
+            ax.bar(
+                x + offset,
+                comparisons[:, i],
+                width,
+                label=metric.capitalize(),
+                color=color,
+                alpha=0.8,
+            )
+
+        ax.set_xlabel("Track Comparisons", fontweight="bold")
+        ax.set_ylabel("Similarity Score", fontweight="bold")
+        ax.set_title(
+            "Metric Comparison Across Track Pairs", fontsize=12, fontweight="bold"
+        )
+        # if not no_ticks:
+        if False:
+            ax.set_xticks(x)
+            ax.set_xticklabels(comparison_labels, rotation=0, ha="center", fontsize=8)
+        ax.legend()
+        ax.set_ylim(0, 1.1)
+        ax.grid(axis="y", alpha=0.3)
 
 
-def visualize_similarity(input_dir, output_path):
+def visualize_similarity(input_dir, output_path, no_ticks=False):
     """Main function to create similarity visualizations."""
     # Load data
     similarity_data = load_similarity_data(input_dir)
@@ -175,7 +217,7 @@ def visualize_similarity(input_dir, output_path):
     for idx, metric in enumerate(metrics):
         ax = plt.subplot(2, 2, idx + 1)
         matrix = create_similarity_matrix(similarity_data, tracks, metric)
-        im = plot_heatmap(matrix, tracks, metric, ax)
+        im = plot_heatmap(matrix, tracks, metric, ax, no_ticks=no_ticks)
 
         # Add colorbar
         cbar = plt.colorbar(im, ax=ax)
@@ -183,7 +225,7 @@ def visualize_similarity(input_dir, output_path):
 
     # Add comparison bar chart in the last position
     ax = plt.subplot(2, 2, 4)
-    plot_bar_comparison(similarity_data, tracks, metrics, ax)
+    plot_bar_comparison(similarity_data, tracks, metrics, ax, no_ticks=no_ticks)
 
     plt.tight_layout()
 
@@ -192,7 +234,7 @@ def visualize_similarity(input_dir, output_path):
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
 
-    plt.savefig(output_path, dpi=300, bbox_inches="tight")
+    plt.savefig(output_path, dpi=600, bbox_inches="tight")
     print(f"\nVisualization saved to: {output_path}")
 
     # Don't display in non-interactive mode
@@ -215,6 +257,11 @@ def main():
         type=str,
         help="Path to save the visualization (e.g., output.png)",
     )
+    parser.add_argument(
+        "--no-ticks",
+        action="store_true",
+        help="Exclude x and y ticks from heatmaps for large datasets",
+    )
 
     args = parser.parse_args()
 
@@ -233,7 +280,7 @@ def main():
         os.makedirs(output_dir, exist_ok=True)
 
     # Run visualization
-    visualize_similarity(args.input_dir, args.output_file)
+    visualize_similarity(args.input_dir, args.output_file, no_ticks=args.no_ticks)
     return 0
 
 

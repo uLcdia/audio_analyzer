@@ -5,12 +5,13 @@ This module provides various quantization and compression techniques
 for reducing the precision and dimensionality of audio features.
 """
 
-import numpy as np
 import logging
-from typing import Optional, Union, Dict, Any, Literal
+from typing import Any, Dict, Literal, Optional, Union
+
+import numpy as np
+from scipy import stats as scipy_stats
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
-from scipy import stats as scipy_stats
 
 logger = logging.getLogger(__name__)
 
